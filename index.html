@@ -1,0 +1,1142 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Nossa Trilha Sonora</title>
+    <!-- Configurações PWA e iOS -->
+    <link rel="manifest" href="manifest.json">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Nossa Música">
+    <link rel="apple-touch-icon" href="icons/icon-192x192.png">
+    <meta name="theme-color" content="#1DB954">
+    <!-- Favicon -->
+    <link id="favicon" rel="icon" href="#">
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { font-family: 'Poppins', sans-serif; background-color: #121212; }
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: #1e1e1e; }
+        ::-webkit-scrollbar-thumb { background: #535353; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #7a7a7a; }
+        .page { transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1); }
+        .page.hidden { transform: translateX(100%); }
+        #lyrics-page.hidden, #admin-page.hidden { transform: translateY(100%); }
+        .pulse-play { animation: pulse 2s infinite; }
+        @keyframes pulse {
+            0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.7); }
+            70% { transform: scale(1.05); box-shadow: 0 0 0 10px rgba(255, 255, 255, 0); }
+            100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(255, 255, 255, 0); }
+        }
+        .active-icon { color: #1DB954; }
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            10%, 30%, 50%, 70%, 90% { transform: translateX(-10px); }
+            20%, 40%, 60%, 80% { transform: translateX(10px); }
+        }
+        .animate-shake { animation: shake 0.5s cubic-bezier(.36,.07,.19,.97) both; }
+        
+        /* Estilos do Admin */
+        .admin-input {
+            background-color: #282828;
+            border: 1px solid #3e3e3e;
+            color: white;
+            padding: 8px 12px;
+            border-radius: 4px;
+            width: 100%;
+            margin-bottom: 10px;
+        }
+        .admin-select {
+            background-color: #282828;
+            border: 1px solid #3e3e3e;
+            color: white;
+            padding: 8px 12px;
+            border-radius: 4px;
+            width: 100%;
+            margin-bottom: 10px;
+            appearance: none; /* Remove estilo padrão do sistema */
+            background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e");
+            background-repeat: no-repeat;
+            background-position: right 10px center;
+            background-size: 16px;
+        }
+        .admin-input:focus, .admin-select:focus { border-color: #1DB954; outline: none; }
+        .admin-label { font-size: 0.8rem; color: #b3b3b3; margin-bottom: 4px; display: block; }
+        input[type="file"]::file-selector-button {
+            background-color: #3e3e3e;
+            color: white;
+            border: none;
+            padding: 5px 10px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin-right: 10px;
+        }
+        
+        /* Ocultar scrollbar nos containers horizontais */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        
+        .text-shadow { text-shadow: 0 2px 4px rgba(0,0,0,0.8); }
+    </style>
+    <script>
+        function handleImageError(image) {
+            const currentSrc = image.src;
+            if (!currentSrc.startsWith('http') && currentSrc.endsWith('.jpg')) {
+                image.onerror = null;
+                image.src = currentSrc.replace('.jpg', '.png');
+            } else {
+                image.onerror = null;
+                image.style.backgroundColor = '#282828'; 
+            }
+        }
+    </script>
+</head>
+<body class="bg-black text-white overflow-hidden">
+    <!-- PÁGINA DE LOGIN -->
+    <div id="password-page" class="fixed inset-0 bg-[#121212] flex flex-col items-center justify-center z-[200]">
+        <div class="text-center p-4 w-full max-w-sm">
+            <h1 class="text-3xl font-bold mb-2 text-white">Nossa Música</h1>
+            <p class="text-gray-400 mb-8">Faça login para continuar.</p>
+            <form id="password-form" class="flex flex-col items-center w-full px-4">
+                <input type="email" id="email-input" class="bg-[#282828] border-2 border-transparent focus:border-[#1DB954] text-white text-center text-sm rounded-lg focus:ring-0 block w-full p-3 mb-3 transition-all duration-300" placeholder="seu@email.com" required>
+                <input type="password" id="password-input" class="bg-[#282828] border-2 border-transparent focus:border-[#1DB954] text-white text-center text-sm rounded-lg focus:ring-0 block w-full p-3 mb-6 transition-all duration-300" placeholder="Senha" required>
+                <button type="submit" class="bg-[#1DB954] hover:bg-green-600 text-white font-bold py-3 px-8 rounded-full transition-transform hover:scale-105 w-full">Entrar</button>
+                <p id="error-message" class="text-red-500 text-sm mt-4 hidden">Email ou senha incorretos.</p>
+                <div id="loading-spinner" class="hidden mt-4">
+                    <svg class="animate-spin h-5 w-5 text-[#1DB954]" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
+                </div>
+            </form>
+        </div>
+    </div>
+    
+    <!-- APP CONTAINER -->
+    <div id="app-container" class="hidden relative h-screen w-full">
+        <!-- NOTIFICAÇÃO -->
+        <div id="notification" class="fixed top-10 left-1/2 -translate-x-1/2 bg-[#1DB954] text-white px-6 py-3 rounded-full shadow-lg text-sm font-semibold z-[100] opacity-0 transition-all duration-500 ease-in-out pointer-events-none transform -translate-y-10 whitespace-nowrap max-w-[90%] truncate">
+            Tocando: <span id="notification-song-name"></span>
+        </div>
+
+        <!-- CORREÇÃO: Removido crossorigin para evitar bloqueio CORS do Firebase -->
+        <audio id="audio-player"></audio>
+
+        <!-- PÁGINA PRINCIPAL -->
+        <div id="main-page" class="absolute inset-0 page bg-[#121212] overflow-y-auto">
+            <div class="container mx-auto max-w-lg min-h-full flex flex-col px-4 pt-10 pb-4">
+                <!-- CABEÇALHO -->
+                <header class="flex justify-between items-center mb-6 flex-shrink-0 relative">
+                    <div class="w-6 h-6"></div>
+                    <span class="text-sm font-bold">Tocando Agora ∞</span>
+                    <div class="relative">
+                        <button id="menu-btn" class="focus:outline-none p-2">
+                            <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 5v.01M12 12v.01M12 19v.01M12 6a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2z"></path></svg>
+                        </button>
+                        <!-- MENU DROPDOWN -->
+                        <div id="header-menu" class="hidden absolute right-0 mt-2 w-56 bg-[#282828] rounded-md shadow-lg z-50 py-1">
+                             <button id="admin-btn" class="flex items-center space-x-3 px-4 py-3 text-sm text-white hover:bg-[#3e3e3e] w-full text-left">
+                                <svg class="w-5 h-5 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+                                <span>Configurações</span>
+                            </button>
+                            <a href="https://wa.me/5515981072147" target="_blank" class="flex items-center space-x-3 px-4 py-3 text-sm text-white hover:bg-[#3e3e3e] border-t border-[#3e3e3e]">
+                                <svg class="w-5 h-5 text-green-500" fill="currentColor" viewBox="0 0 24 24"><path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946.003-6.556 5.338-11.891 11.893-11.891 3.181.001 6.167 1.24 8.413 3.488 2.245 2.248 3.487 5.235 3.487 8.413 0 6.557-5.338 11.892-11.894 11.892-1.99-.001-3.951-.5-5.688-1.448l-6.305 1.654zm6.597-3.807c1.676.995 3.276 1.591 5.392 1.592 5.448 0 9.886-4.434 9.889-9.885.002-5.462-4.415-9.89-9.881-9.892-5.452 0-9.887 4.434-9.889 9.884-.001 2.225.651 4.315 1.731 6.086l.001.004l.351.568l-1.251 4.605l4.672-1.225l.531.315z"></path></svg>
+                                <span>WhatsApp</span>
+                            </a>
+                            <button id="logout-btn" class="flex items-center space-x-3 px-4 py-3 text-sm text-white hover:bg-[#3e3e3e] w-full text-left border-t border-[#3e3e3e]">
+                                <svg class="w-5 h-5 text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path></svg>
+                                <span>Sair</span>
+                            </button>
+                        </div>
+                    </div>
+                </header>
+
+                <main class="flex-grow">
+                    <!-- CAPA -->
+                    <div class="mb-6">
+                        <div id="album-art-container" class="relative w-full rounded-lg shadow-2xl aspect-square overflow-hidden bg-[#282828]">
+                            <!-- Imagem dinâmica -->
+                        </div>
+                    </div>
+
+                    <!-- INFO MÚSICA -->
+                    <div class="flex justify-between items-center mb-4">
+                        <div class="overflow-hidden">
+                            <h1 id="song-title" class="text-2xl font-bold truncate">...</h1>
+                            <p id="song-artist" class="text-gray-400 truncate">...</p>
+                        </div>
+                        <svg class="w-6 h-6 text-green-500 flex-shrink-0 ml-2" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"></path></svg>
+                    </div>
+
+                    <!-- CONTROLES -->
+                    <div class="mb-8">
+                        <div id="main-progress-bar" class="bg-gray-700 rounded-full h-1 w-full mb-1 cursor-pointer"><div id="main-progress" class="bg-white rounded-full h-1" style="width: 0%;"></div></div>
+                        <div class="flex justify-between text-xs text-gray-400"><span id="main-current-time">0:00</span><span id="main-total-time">0:00</span></div>
+                        <div class="flex justify-center items-center space-x-8 mt-4 px-4">
+                            <button id="main-prev-btn"><svg class="w-8 h-8 text-white" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M8.445 14.832A1 1 0 0010 14.006V5.994a1 1 0 00-1.555-.832L2.4 9.168a1 1 0 000 1.664l6.045 4.001zM11 5h2v10h-2V5z" clip-rule="evenodd"></path></svg></button>
+                            <button id="main-play-btn" class="w-12 h-12 text-white rounded-full">
+                                <svg fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd"></path></svg>
+                            </button>
+                            <button id="main-next-btn"><svg class="w-8 h-8 text-white" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M11.555 5.168A1 1 0 0010 5.994v8.012a1 1 0 001.555.832l6.045-4.001a1 1 0 000-1.664l-6.045-4.001zM9 5H7v10h2V5z" clip-rule="evenodd"></path></svg></button>
+                        </div>
+                    </div>
+                    
+                    <!-- ABAS LETRA -->
+                    <nav class="flex justify-center space-x-4 mb-4">
+                        <button id="main-our-lyrics-tab" class="py-2 px-4 font-bold text-white border-b-2 border-white">Nossa Letra</button>
+                        <button id="main-song-lyrics-tab" class="py-2 px-4 font-bold text-white/70 border-b-2 border-transparent">Música</button>
+                    </nav>
+
+                    <!-- CARD LETRA -->
+                    <div id="lyrics-card" class="bg-[#191414] rounded-lg p-6 cursor-pointer mb-8 flex flex-col items-start hover:bg-[#252525] transition-colors">
+                        <h2 id="lyrics-card-title" class="text-xl font-bold mb-2">Nossa Letra</h2>
+                        <p id="lyrics-card-preview" class="text-gray-300 text-sm mb-4 line-clamp-3">Carregando...</p>
+                        <button class="bg-white text-black text-sm font-bold py-2 px-4 rounded-full hover:scale-105 transition-transform">Mostrar Letra</button>
+                    </div>
+
+                    <!-- STORIES -->
+                    <div class="mb-8">
+                         <h2 class="text-xl font-bold mb-4">Momentos Especiais</h2>
+                         <div id="stories-container" class="flex space-x-4 overflow-x-auto pb-4 no-scrollbar">
+                             <!-- Stories dinâmicos aqui -->
+                         </div>
+                    </div>
+
+                     <!-- PLAYLISTS EXTRAS -->
+                    <div class="mb-8">
+                        <h2 class="text-xl font-bold mb-4">Playlists</h2>
+                        <div class="space-y-4">
+                            <a href="https://open.spotify.com/playlist/2VEp6ezA9cZspGtFuC8kHl?si=pp7JQThBTAGuqG1B6dZ19A&pi=Lr_mp7DARK6Xj" target="_blank" class="bg-[#191414] rounded-lg p-4 flex items-center space-x-4 cursor-pointer hover:bg-[#282828] transition-colors">
+                                <img src="s1.jpg" class="w-24 h-24 rounded-lg object-cover flex-shrink-0" onerror="handleImageError(this)">
+                                <div class="flex-grow"><p class="text-gray-400 text-sm">Playlist</p><h3 class="text-lg font-bold">Good Music, Be Happy</h3></div>
+                            </a>
+                            <a href="https://open.spotify.com/playlist/3IdSP2AjrYdtEtM1Vznjg1?si=LkmcW2SfQoS-oPTbqrPUkQ&pi=9SewqA1mTx2fl" target="_blank" class="bg-[#191414] rounded-lg p-4 flex items-center space-x-4 cursor-pointer hover:bg-[#282828] transition-colors">
+                                <img src="s2.jpg" class="w-24 h-24 rounded-lg object-cover flex-shrink-0" onerror="handleImageError(this)">
+                                <div class="flex-grow"><p class="text-gray-400 text-sm">Playlist</p><h3 class="text-lg font-bold">Te Pago um Salgado</h3></div>
+                            </a>
+                            <a href="https://open.spotify.com/playlist/7zUqPDhQbajlh1FEZZkcv8?si=OGF4o5TGScumCCLzlr_DRg&pi=W0--_0lKRWuNs" target="_blank" class="bg-[#191414] rounded-lg p-4 flex items-center space-x-4 cursor-pointer hover:bg-[#282828] transition-colors">
+                                <img src="s3.jpg" alt="Playlist Nossa Música 💕" class="w-24 h-24 rounded-lg object-cover flex-shrink-0" onerror="handleImageError(this)">
+                                <div class="flex-grow">
+                                    <p class="text-gray-400 text-sm">Playlist</p>
+                                    <div class="flex items-center">
+                                        <h3 class="text-lg font-bold">Nossa Música 💕</h3>
+                                        <span class="ml-2 bg-[#1DB954] text-white text-xs font-bold px-2 py-0.5 rounded-full">NEW</span>
+                                    </div>
+                                </div>
+                            </a>
+                        </div>
+                    </div>
+
+                    <!-- SEÇÃO EVENTOS -->
+                    <div class="mb-8">
+                         <h2 class="text-xl font-bold mb-4">Eventos</h2>
+                         <div id="events-container" class="flex space-x-4 overflow-x-auto pb-4 no-scrollbar">
+                             <!-- Eventos dinâmicos -->
+                         </div>
+                    </div>
+
+                    <!-- SEÇÃO ARTISTA -->
+                    <div class="mb-8">
+                         <h2 class="text-xl font-bold mb-4">Sobre o Artista</h2>
+                         <div class="bg-[#191414] rounded-lg p-4 flex items-center space-x-6">
+                             <img src="minhafoto.jpg" alt="Foto do Artista" class="w-28 h-28 rounded-full object-cover flex-shrink-0" onerror="handleImageError(this)">
+                             <div>
+                                 <h3 class="text-lg font-bold">Guilherme Almeida</h3>
+                                 <p class="text-gray-400 text-sm">Apenas um garoto apaixonado por musica que sempre dividiu playlist com sua melhor amiga, e que hoje quer dividir a sua vida com ela, Que Sorte a Dele!</p>
+                             </div>
+                         </div>
+                    </div>
+                </main>
+            </div>
+        </div>
+
+        <!-- PÁGINA ADMIN -->
+        <div id="admin-page" class="absolute inset-0 page bg-[#121212] overflow-y-auto hidden z-[150] flex flex-col">
+            <header class="flex items-center p-4 bg-[#181818] sticky top-0 z-10 shadow-md">
+                <button id="close-admin-btn" class="text-white p-2 mr-2"><svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path></svg></button>
+                <h2 class="text-lg font-bold text-white">Configurações do App</h2>
+            </header>
+            
+            <div class="p-4 pb-20">
+                <!-- Tabs Admin -->
+                <div class="flex space-x-2 mb-6 bg-[#282828] p-1 rounded-lg overflow-x-auto no-scrollbar">
+                    <button id="admin-tab-music" class="flex-1 min-w-[80px] py-2 text-sm font-bold bg-[#1DB954] text-white rounded-md transition-colors">Músicas</button>
+                    <button id="admin-tab-stories" class="flex-1 min-w-[80px] py-2 text-sm font-bold text-gray-400 hover:text-white transition-colors">Momentos</button>
+                    <button id="admin-tab-events" class="flex-1 min-w-[80px] py-2 text-sm font-bold text-gray-400 hover:text-white transition-colors">Eventos</button>
+                    <button id="admin-tab-letters" class="flex-1 min-w-[80px] py-2 text-sm font-bold text-gray-400 hover:text-white transition-colors">Cartas</button>
+                </div>
+
+                <!-- Conteúdo Músicas -->
+                <div id="admin-content-music">
+                    <button id="btn-add-music" class="w-full bg-[#1DB954] text-white font-bold py-3 px-4 rounded-lg mb-6 flex items-center justify-center space-x-2 hover:bg-green-600">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"></path></svg>
+                        <span>Adicionar Nova Música</span>
+                    </button>
+                    <div id="admin-music-list" class="space-y-3">
+                        <div class="text-center text-gray-500 py-4">Carregando músicas...</div>
+                    </div>
+                </div>
+
+                <!-- Conteúdo Stories -->
+                <div id="admin-content-stories" class="hidden">
+                    <div class="bg-[#1e1e1e] p-4 rounded-lg mb-6 border border-gray-700">
+                        <h3 class="text-sm font-bold text-gray-300 mb-2 uppercase">Dica para voce gatinha</h3>
+                        <p class="text-xs text-gray-400">Crie "Álbuns" e adicione fotos clicando em "+ Foto". Clique na imagem para editar legenda ou no X para apagar.</p>
+                    </div>
+                    <button id="btn-add-album" class="w-full bg-[#1DB954] text-white font-bold py-3 px-4 rounded-lg mb-6 flex items-center justify-center space-x-2 hover:bg-green-600">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path></svg>
+                        <span>Criar Novo Álbum de Stories</span>
+                    </button>
+                    <div id="admin-story-list" class="space-y-3"></div>
+                </div>
+
+                <!-- Conteúdo Eventos -->
+                <div id="admin-content-events" class="hidden">
+                    <button id="btn-add-event" class="w-full bg-[#1DB954] text-white font-bold py-3 px-4 rounded-lg mb-6 flex items-center justify-center space-x-2 hover:bg-green-600">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+                        <span>Adicionar Novo Evento</span>
+                    </button>
+                    <div id="admin-event-list" class="space-y-3"></div>
+                </div>
+
+                <!-- Conteúdo Cartas (Nossa Letra) -->
+                <div id="admin-content-letters" class="hidden">
+                    <div class="bg-[#1e1e1e] p-4 rounded-lg mb-6 border border-gray-700">
+                        <h3 class="text-sm font-bold text-gray-300 mb-2 uppercase">Cartas</h3>
+                        <p class="text-xs text-gray-400">Escreva e Ative na estrela aquele que você quer que apareça na página principal como "Nossa Letra".</p>
+                    </div>
+                    <button id="btn-add-letter" class="w-full bg-[#1DB954] text-white font-bold py-3 px-4 rounded-lg mb-6 flex items-center justify-center space-x-2 hover:bg-green-600">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path></svg>
+                        <span>Escrever Nova Carta</span>
+                    </button>
+                    <div id="admin-letters-list" class="space-y-3"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- MODAL EDITOR (Admin) -->
+        <div id="editor-modal" class="fixed inset-0 bg-black/90 z-[200] hidden items-center justify-center p-4">
+            <div class="bg-[#191414] w-full max-w-md rounded-lg p-6 max-h-[90vh] overflow-y-auto border border-[#282828]">
+                <h3 id="editor-title" class="text-xl font-bold text-white mb-4">Editar</h3>
+                <form id="editor-form" class="space-y-3">
+                    <!-- Campos injetados via JS -->
+                </form>
+                <div id="upload-status" class="hidden text-xs text-[#1DB954] mt-2 text-center animate-pulse">Enviando arquivo, aguarde...</div>
+                <div class="flex space-x-3 mt-6">
+                    <button id="editor-cancel" class="flex-1 py-3 bg-gray-700 text-white rounded-full font-bold">Cancelar</button>
+                    <button id="editor-save" class="flex-1 py-3 bg-[#1DB954] text-white rounded-full font-bold">Salvar</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- MODAL CONFIRMAÇÃO (NOVO) -->
+        <div id="confirmation-modal" class="fixed inset-0 bg-black/80 z-[250] hidden items-center justify-center p-4">
+            <div class="bg-[#191414] w-full max-w-sm rounded-lg p-6 border border-[#282828] text-center">
+                <h3 class="text-xl font-bold text-white mb-2">Confirmar?</h3>
+                <p id="confirmation-msg" class="text-gray-400 text-sm mb-6">Essa ação não pode ser desfeita.</p>
+                <div class="flex space-x-3">
+                    <button id="confirm-cancel-btn" class="flex-1 py-2 bg-gray-700 text-white rounded-full font-bold text-sm hover:bg-gray-600">Cancelar</button>
+                    <button id="confirm-ok-btn" class="flex-1 py-2 bg-red-600 text-white rounded-full font-bold text-sm hover:bg-red-700">Confirmar</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- PÁGINA LETRA (FIXA) -->
+        <div id="lyrics-page" class="absolute inset-0 page bg-[#191414] hidden flex flex-col z-50">
+            <header class="flex justify-between items-center p-4 z-10 pt-10 flex-shrink-0">
+                <button id="back-to-main-btn"><svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path></svg></button>
+                <span id="lyrics-song-title" class="text-sm font-bold text-white truncate max-w-[200px]"></span>
+                <div class="w-6 h-6"></div>
+            </header>
+            <div id="lyrics-content" class="flex-1 overflow-y-auto px-6 pt-8 pb-8">
+                <div id="our-lyrics-content" class="text-white text-xl font-bold space-y-4 text-center whitespace-pre-line">
+                    <p class="text-gray-500 animate-pulse">Carregando carta...</p>
+                </div>
+                <div id="song-lyrics-content" class="hidden text-white text-xl font-bold space-y-4 text-center whitespace-pre-line"></div>
+            </div>
+            <footer class="p-4 bg-[#191414] flex-shrink-0">
+                <div id="lyrics-progress-bar" class="bg-white/30 rounded-full h-1 w-full mb-1 cursor-pointer"><div id="lyrics-progress" class="bg-white rounded-full h-1" style="width: 0%;"></div></div>
+                <div class="flex justify-between text-xs text-white/80"><span id="lyrics-current-time">0:00</span><span id="lyrics-total-time">0:00</span></div>
+                <div class="flex justify-center items-center space-x-8 mt-4">
+                     <button id="lyrics-prev-btn"><svg class="w-8 h-8 text-white" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M8.445 14.832A1 1 0 0010 14.006V5.994a1 1 0 00-1.555-.832L2.4 9.168a1 1 0 000 1.664l6.045 4.001zM11 5h2v10h-2V5z" clip-rule="evenodd"></path></svg></button>
+                     <button id="lyrics-play-btn" class="w-12 h-12 text-white"></button>
+                     <button id="lyrics-next-btn"><svg class="w-8 h-8 text-white" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M11.555 5.168A1 1 0 0010 5.994v8.012a1 1 0 001.555.832l6.045-4.001a1 1 0 000-1.664l-6.045-4.001zM9 5H7v10h2V5z" clip-rule="evenodd"></path></svg></button>
+                </div>
+            </footer>
+        </div>
+
+        <!-- MODAL STORY (CORRIGIDO PARA TELA CHEIA E FUNDO PRETO) -->
+        <div id="story-modal" class="fixed inset-0 bg-black flex flex-col z-[160] hidden">
+            <!-- Cabeçalho (Overlay sobre a imagem) -->
+            <div class="absolute top-0 left-0 w-full p-4 flex items-center justify-between z-20 bg-gradient-to-b from-black/70 to-transparent">
+                <div class="flex items-center space-x-2">
+                     <img id="story-modal-avatar" src="" class="w-8 h-8 rounded-full object-cover border border-white/20" onerror="handleImageError(this)">
+                     <span id="story-modal-title" class="font-semibold text-sm text-white text-shadow"></span>
+                </div>
+                 <div class="flex items-center space-x-4">
+                    <button id="story-pause-btn" class="text-white w-6 h-6 drop-shadow-md"></button>
+                    <button id="close-story-btn" class="text-white text-2xl drop-shadow-md">&times;</button>
+                </div>
+            </div>
+            
+            <!-- Container Imagem (Fundo Preto Absoluto) -->
+            <div class="relative flex-grow w-full h-full overflow-hidden bg-black">
+                <img id="story-modal-image" src="" class="absolute top-0 left-0 w-full h-full object-contain transition-opacity duration-300 opacity-0" onerror="handleImageError(this)">
+                
+                <!-- Zonas de Toque -->
+                <div id="story-prev-zone" class="absolute left-0 top-0 h-full w-1/3 z-10"></div>
+                <div id="story-pause-zone" class="absolute left-1/3 top-0 h-full w-1/3 z-10"></div>
+                <div id="story-next-zone" class="absolute right-0 top-0 h-full w-1/3 z-10"></div>
+                
+                <!-- Legenda (Overlay inferior) -->
+                <div class="absolute bottom-0 left-0 right-0 p-6 bg-gradient-to-t from-black/90 via-black/50 to-transparent z-20 min-h-[100px] flex items-end justify-center pointer-events-none">
+                     <p id="story-modal-text" class="text-white text-center text-lg font-medium drop-shadow-md"></p>
+                </div>
+            </div>
+        </div>
+
+        <!-- MODAL DE EVENTO DINÂMICO (ÚNICO E FLEXÍVEL) -->
+        <div id="dynamic-event-modal" class="fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center p-4 z-[170] hidden cursor-pointer">
+            <div id="event-card-bg" class="rounded-2xl shadow-2xl w-full max-w-sm text-white p-6 relative cursor-default transform transition-transform duration-300 scale-95 opacity-0 bg-gradient-to-br from-gray-800 to-gray-900">
+                <div class="text-center mb-4">
+                    <h3 class="text-sm font-bold uppercase opacity-80" id="event-header-text">Um presente para nós</h3>
+                    <h2 id="event-modal-title" class="text-3xl font-bold mt-1"></h2>
+                </div>
+                <div class="flex items-center justify-center my-8 relative">
+                    <div class="w-24 h-24 bg-white/20 rounded-lg flex flex-col items-center justify-center shadow-inner overflow-hidden">
+                        <!-- Conteúdo da Data (Dinâmico) -->
+                        <div id="event-date-display" class="flex flex-col items-center justify-center w-full h-full">
+                            <!-- Será preenchido via JS -->
+                        </div>
+                    </div>
+                </div>
+                <div class="bg-white/80 rounded-lg p-3 text-center">
+                    <p id="event-main-text" class="font-bold text-xl text-gray-800"></p>
+                    <p id="event-sub-text" class="text-xs text-gray-600"></p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- SCRIPT FIREBASE & APP -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
+        import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
+        import { getFirestore, collection, addDoc, getDocs, updateDoc, deleteDoc, doc, onSnapshot, query, orderBy, setDoc, writeBatch } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+        import { getStorage, ref, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-storage.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyDu5gopZHZpcBV91a7teUbueZLMMSvwaTk",
+            authDomain: "authentication-58184.firebaseapp.com",
+            projectId: "authentication-58184",
+            storageBucket: "authentication-58184.firebasestorage.app",
+            messagingSenderId: "439577768330",
+            appId: "1:439577768330:web:4d062531fb3a2913785873",
+            measurementId: "G-DLNBPHMTKL"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+        const storage = getStorage(app);
+
+        // --- ESTADO GLOBAL DO APP ---
+        let musicPlaylist = [];
+        let storiesData = [];
+        let eventsList = [];
+        let lettersList = [];
+        let currentTrackIndex = 0;
+        let currentUser = null;
+        let activeLetter = null;
+
+        // --- LÓGICA DE UPLOAD NO FIREBASE STORAGE ---
+        async function uploadFile(file) {
+            if (!file) return null;
+            const fileName = `uploads/${Date.now()}_${file.name}`;
+            const storageRef = ref(storage, fileName);
+            try {
+                // CORREÇÃO: Adicionando metadata para garantir MIME type correto
+                const metadata = { contentType: file.type };
+                const snapshot = await uploadBytes(storageRef, file, metadata);
+                const downloadURL = await getDownloadURL(snapshot.ref);
+                return downloadURL;
+            } catch (error) {
+                console.error("Erro no upload:", error);
+                alert("Erro ao fazer upload. Verifique as permissões.");
+                return null;
+            }
+        }
+
+        document.addEventListener("DOMContentLoaded", function() {
+            
+            const passwordPage = document.getElementById('password-page');
+            const appContainer = document.getElementById('app-container');
+            const passwordForm = document.getElementById('password-form');
+            const emailInput = document.getElementById('email-input');
+            const passwordInput = document.getElementById('password-input');
+            const loadingSpinner = document.getElementById('loading-spinner');
+            const errorMessage = document.getElementById('error-message');
+
+            onAuthStateChanged(auth, (user) => {
+                currentUser = user;
+                if (user) {
+                    subscribeToData();
+                    unlockApp();
+                }
+            });
+
+            function unlockApp() {
+                 passwordPage.classList.add('transition-opacity', 'duration-500', 'opacity-0');
+                    setTimeout(() => {
+                        passwordPage.classList.add('hidden');
+                        appContainer.classList.remove('hidden');
+                    }, 500);
+            }
+
+            passwordForm.addEventListener('submit', (e) => {
+                e.preventDefault();
+                errorMessage.classList.add('hidden');
+                loadingSpinner.classList.remove('hidden');
+                signInWithEmailAndPassword(auth, emailInput.value, passwordInput.value)
+                    .catch((error) => {
+                        loadingSpinner.classList.add('hidden');
+                        errorMessage.classList.remove('hidden');
+                    });
+            });
+
+            document.getElementById('logout-btn').addEventListener('click', () => {
+                signOut(auth).then(() => location.reload());
+            });
+
+            function subscribeToData() {
+                // Músicas
+                const qMusic = query(collection(db, "songs"));
+                onSnapshot(qMusic, (snapshot) => {
+                    musicPlaylist = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                    musicPlaylist.sort((a, b) => (a.order ?? a.createdAt ?? 0) - (b.order ?? b.createdAt ?? 0));
+                    
+                    if (musicPlaylist.length > 0) {
+                        if (currentTrackIndex >= musicPlaylist.length) currentTrackIndex = 0;
+                        renderAdminMusicList();
+                        const audio = document.getElementById('audio-player');
+                        if (audio.paused && audio.currentTime === 0) loadTrack(currentTrackIndex);
+                    } else { renderAdminMusicList(); }
+                });
+
+                // Stories
+                const qStories = query(collection(db, "stories"));
+                onSnapshot(qStories, (snapshot) => {
+                    storiesData = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                    storiesData.sort((a, b) => (a.order ?? a.createdAt ?? 0) - (b.order ?? b.createdAt ?? 0));
+                    renderStories();
+                    renderAdminStoryList();
+                });
+
+                // Eventos
+                const qEvents = query(collection(db, "events"));
+                onSnapshot(qEvents, (snapshot) => {
+                    eventsList = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                    eventsList.sort((a, b) => (a.order ?? a.createdAt ?? 0) - (b.order ?? b.createdAt ?? 0));
+                    renderEvents();
+                    renderAdminEventList();
+                });
+
+                // Cartas (Nossa Letra)
+                const qLetters = query(collection(db, "letters"));
+                onSnapshot(qLetters, (snapshot) => {
+                    lettersList = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                    lettersList.sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0)); // Mais recentes primeiro
+                    
+                    // Encontra a carta ativa
+                    activeLetter = lettersList.find(l => l.isActive);
+                    updateActiveLetterUI();
+                    renderAdminLetterList();
+                });
+            }
+
+            function updateActiveLetterUI() {
+                const cardPreview = document.getElementById('lyrics-card-preview');
+                const contentFull = document.getElementById('our-lyrics-content');
+                
+                if (activeLetter) {
+                    const text = activeLetter.content;
+                    cardPreview.textContent = text.length > 250 ? text.substring(0, 250) + '...' : text;
+                    contentFull.innerText = text;
+                } else {
+                    cardPreview.textContent = "Nenhuma carta ativa selecionada.";
+                    contentFull.innerText = "Ainda não há cartas de amor selecionadas.";
+                }
+            }
+
+            // --- LÓGICA DE EVENTOS (FRONTEND) ---
+            const eventsContainer = document.getElementById('events-container');
+            const eventModal = document.getElementById('dynamic-event-modal');
+            let calendarInterval;
+
+            function renderEvents() {
+                if(!eventsContainer) return;
+                eventsContainer.innerHTML = '';
+                eventsList.forEach((event) => {
+                    const eventElement = document.createElement('div');
+                    const imageSrc = event.imageUrl || 'F1.jpg'; // Fallback
+                    const isCompleted = event.completed === true;
+                    
+                    eventElement.className = 'relative flex flex-col items-center flex-shrink-0 w-16 text-center cursor-pointer group';
+                    
+                    let overlayHtml = '';
+                    let borderClass = 'border-2 border-gray-600';
+                    
+                    if (isCompleted) {
+                        borderClass = 'border-4 border-green-500';
+                        overlayHtml = `
+                            <div class="absolute inset-0 bg-green-900/40 rounded-full flex items-center justify-center">
+                                <svg class="w-8 h-8 text-white drop-shadow-md" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"></path></svg>
+                            </div>
+                        `;
+                    }
+
+                    eventElement.innerHTML = `
+                        <div class="relative w-14 h-14 rounded-full ${borderClass} overflow-hidden">
+                            <img src="${imageSrc}" class="w-full h-full object-cover" onerror="handleImageError(this)">
+                            ${overlayHtml}
+                        </div>
+                        <span class="text-xs mt-1 text-gray-300 truncate w-full ${isCompleted ? 'text-green-400 font-bold' : ''}">${event.title}</span>`;
+                    
+                    // Só abre modal se não estiver completado ou se quisermos ver detalhes mesmo completado (opcional)
+                    eventElement.addEventListener('click', () => openDynamicEventModal(event));
+                    eventsContainer.appendChild(eventElement);
+                });
+            }
+
+            function openDynamicEventModal(event) {
+                const cardBg = document.getElementById('event-card-bg');
+                const title = document.getElementById('event-modal-title');
+                const mainText = document.getElementById('event-main-text');
+                const subText = document.getElementById('event-sub-text');
+                const dateDisplay = document.getElementById('event-date-display');
+                const headerText = document.getElementById('event-header-text');
+
+                title.textContent = event.title;
+                mainText.textContent = event.mainText || event.title;
+                subText.textContent = event.subText || '';
+                
+                // Cores
+                let gradient = 'from-amber-600 to-orange-700'; 
+                if(event.dateType === 'infinite') gradient = 'from-indigo-600 to-purple-700';
+                if(event.dateType === 'fixed_date') gradient = 'from-teal-500 to-cyan-600';
+                if(event.completed) gradient = 'from-green-600 to-emerald-800'; // Cor especial se concluído
+                
+                cardBg.className = `rounded-2xl shadow-2xl w-full max-w-sm text-white p-6 relative cursor-default transform transition-transform duration-300 scale-95 opacity-0 bg-gradient-to-br ${gradient}`;
+
+                if(calendarInterval) clearInterval(calendarInterval);
+                dateDisplay.innerHTML = ''; 
+
+                if (event.completed) {
+                    dateDisplay.innerHTML = `
+                        <div class="bg-white/20 rounded-full p-2">
+                            <svg class="w-12 h-12 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"></path></svg>
+                        </div>
+                    `;
+                    headerText.textContent = "Evento Concluído!";
+                } else if (event.dateType === 'fixed_date' && event.dateValue) {
+                    const dateObj = new Date(event.dateValue);
+                    const day = dateObj.getDate() + 1; 
+                    const month = dateObj.toLocaleString('pt-BR', { month: 'short' }).toUpperCase().replace('.', '');
+                    dateDisplay.innerHTML = `<div class="text-4xl font-bold">${day}</div><div class="text-sm font-bold uppercase tracking-wider">${month}</div>`;
+                    headerText.textContent = "Data Marcada!";
+                } else if (event.dateType === 'infinite') {
+                    dateDisplay.innerHTML = `<div class="text-6xl font-bold">∞</div>`;
+                    headerText.textContent = "Para Sempre";
+                } else {
+                    dateDisplay.innerHTML = `<div class="text-xs font-bold uppercase mb-1">DATA</div><div id="anim-number" class="text-5xl font-bold">??</div><div class="text-[10px] font-bold mt-1 text-white/70">EM BREVE</div>`;
+                    headerText.textContent = "Surpresa!";
+                    const animEl = document.getElementById('anim-number');
+                    calendarInterval = setInterval(() => { if(animEl) animEl.textContent = Math.floor(Math.random() * 30) + 1; }, 80);
+                }
+
+                eventModal.classList.remove('hidden');
+                setTimeout(() => { cardBg.classList.remove('scale-95', 'opacity-0'); }, 10);
+            }
+
+            function closeDynamicEventModal() {
+                const cardBg = document.getElementById('event-card-bg');
+                if(calendarInterval) clearInterval(calendarInterval);
+                cardBg.classList.add('scale-95', 'opacity-0');
+                setTimeout(() => { eventModal.classList.add('hidden'); }, 300);
+            }
+
+            eventModal.addEventListener('click', (e) => {
+                if (e.target === eventModal) closeDynamicEventModal();
+            });
+
+
+            // --- ADMIN PAINEL ---
+            const adminPage = document.getElementById('admin-page');
+            const adminBtn = document.getElementById('admin-btn');
+            const closeAdminBtn = document.getElementById('close-admin-btn');
+            const headerMenu = document.getElementById('header-menu');
+            
+            const tabs = {
+                music: document.getElementById('admin-tab-music'),
+                stories: document.getElementById('admin-tab-stories'),
+                events: document.getElementById('admin-tab-events'),
+                letters: document.getElementById('admin-tab-letters')
+            };
+            const contents = {
+                music: document.getElementById('admin-content-music'),
+                stories: document.getElementById('admin-content-stories'),
+                events: document.getElementById('admin-content-events'),
+                letters: document.getElementById('admin-content-letters')
+            };
+
+            function switchTab(activeTab) {
+                Object.keys(tabs).forEach(key => {
+                    if (key === activeTab) {
+                        tabs[key].classList.add('bg-[#1DB954]', 'text-white');
+                        tabs[key].classList.remove('text-gray-400');
+                        contents[key].classList.remove('hidden');
+                    } else {
+                        tabs[key].classList.remove('bg-[#1DB954]', 'text-white');
+                        tabs[key].classList.add('text-gray-400');
+                        contents[key].classList.add('hidden');
+                    }
+                });
+            }
+
+            adminBtn.addEventListener('click', () => { headerMenu.classList.add('hidden'); adminPage.classList.remove('hidden'); });
+            closeAdminBtn.addEventListener('click', () => { adminPage.classList.add('hidden'); });
+            
+            tabs.music.addEventListener('click', () => switchTab('music'));
+            tabs.stories.addEventListener('click', () => switchTab('stories'));
+            tabs.events.addEventListener('click', () => switchTab('events'));
+            tabs.letters.addEventListener('click', () => switchTab('letters'));
+
+            function renderAdminMusicList() {
+                const list = document.getElementById('admin-music-list');
+                list.innerHTML = '';
+                if (musicPlaylist.length === 0) list.innerHTML = '<p class="text-gray-500 text-center text-sm">Vazio.</p>';
+                musicPlaylist.forEach((song, idx) => {
+                    list.innerHTML += createAdminItem(song.id, song.title, song.artist, song.coverUrl, 'Music', idx, musicPlaylist.length, 'songs');
+                });
+            }
+            function renderAdminStoryList() {
+                const list = document.getElementById('admin-story-list');
+                list.innerHTML = '';
+                if (storiesData.length === 0) list.innerHTML = '<p class="text-gray-500 text-center text-sm">Vazio.</p>';
+                storiesData.forEach((story, idx) => {
+                    const headerHtml = `
+                        <div class="flex justify-between items-center bg-[#252525] p-3 border-b border-gray-800">
+                            <div class="flex items-center space-x-3">
+                                <div class="flex flex-col space-y-1 mr-2">
+                                    ${idx > 0 ? `<button onclick="moveItem('stories', '${story.id}', -1)" class="text-gray-400 hover:text-white">⬆️</button>` : '<span class="w-4 h-4"></span>'}
+                                    ${idx < storiesData.length - 1 ? `<button onclick="moveItem('stories', '${story.id}', 1)" class="text-gray-400 hover:text-white">⬇️</button>` : '<span class="w-4 h-4"></span>'}
+                                </div>
+                                <span class="text-white text-sm font-bold">${story.title}</span>
+                                <span class="text-xs text-gray-500">(${story.images ? story.images.length : 0})</span>
+                            </div>
+                            <div class="space-x-2">
+                                <button onclick="addImageToAlbum('${story.id}')" class="text-xs bg-gray-700 px-2 py-1 rounded text-white hover:bg-gray-600">+ Foto</button>
+                                <button onclick="deleteAlbum('${story.id}')" class="text-xs text-red-400 border border-red-900 px-2 py-1 rounded hover:bg-red-900/30">Apagar Álbum</button>
+                            </div>
+                        </div>`;
+                    
+                    let imagesHtml = '<div class="p-3 flex flex-wrap gap-2">';
+                    if (story.images && story.images.length > 0) {
+                        story.images.forEach((img, imgIdx) => {
+                            imagesHtml += `
+                                <div class="relative w-24 h-24 group bg-black rounded overflow-hidden border border-gray-700 flex-shrink-0">
+                                    <img src="${img.url}" class="w-full h-full object-cover opacity-80 group-hover:opacity-100 transition-opacity cursor-pointer" onclick="editImageCaption('${story.id}', ${imgIdx})" onerror="handleImageError(this)">
+                                    <button onclick="deleteImageFromAlbum('${story.id}', ${imgIdx})" class="absolute top-1 right-1 bg-red-600 text-white w-6 h-6 flex items-center justify-center rounded-full shadow-md z-20 text-xs hover:scale-110 transition-transform">&times;</button>
+                                    <div class="absolute bottom-7 left-0 w-full flex justify-between px-1 z-20 pointer-events-none">
+                                         <div class="pointer-events-auto">
+                                            ${imgIdx > 0 ? `<button onclick="moveStoryImage('${story.id}', ${imgIdx}, -1)" class="bg-black/70 text-white rounded p-1 hover:bg-black text-[10px]">⬅️</button>` : ''}
+                                         </div>
+                                         <div class="pointer-events-auto">
+                                            ${imgIdx < story.images.length - 1 ? `<button onclick="moveStoryImage('${story.id}', ${imgIdx}, 1)" class="bg-black/70 text-white rounded p-1 hover:bg-black text-[10px]">➡️</button>` : ''}
+                                         </div>
+                                    </div>
+                                    <div class="absolute bottom-0 left-0 w-full bg-black/60 text-white text-[9px] p-1 truncate pointer-events-none">${img.caption || 'Sem legenda'}</div>
+                                </div>`;
+                        });
+                    } else { imagesHtml += '<p class="text-xs text-gray-500 italic">Nenhuma foto adicionada.</p>'; }
+                    imagesHtml += '</div>';
+                    list.innerHTML += `<div class="bg-[#1e1e1e] rounded border border-gray-800 mb-4 overflow-hidden">${headerHtml}${imagesHtml}</div>`;
+                });
+            }
+            function renderAdminEventList() {
+                const list = document.getElementById('admin-event-list');
+                list.innerHTML = '';
+                if (eventsList.length === 0) list.innerHTML = '<p class="text-gray-500 text-center text-sm">Vazio.</p>';
+                eventsList.forEach((evt, idx) => {
+                    // Adiciona botão de concluir
+                    const completedBtn = evt.completed 
+                        ? `<button onclick="toggleEventCompletion('${evt.id}', false)" class="text-green-500 border border-green-500 p-1 rounded hover:bg-green-500/20 mr-2" title="Reabrir">✅</button>`
+                        : `<button onclick="toggleEventCompletion('${evt.id}', true)" class="text-gray-400 border border-gray-500 p-1 rounded hover:bg-white/10 mr-2" title="Concluir">⬜</button>`;
+                    
+                    list.innerHTML += createAdminItem(evt.id, evt.title, evt.mainText, evt.imageUrl, 'Event', idx, eventsList.length, 'events', completedBtn);
+                });
+            }
+            function renderAdminLetterList() {
+                const list = document.getElementById('admin-letters-list');
+                list.innerHTML = '';
+                if (lettersList.length === 0) list.innerHTML = '<p class="text-gray-500 text-center text-sm">Nenhuma carta criada.</p>';
+                
+                lettersList.forEach(letter => {
+                    const isActive = letter.isActive;
+                    const activeClass = isActive ? 'border-l-4 border-green-500 bg-[#2a2a2a]' : 'bg-[#1e1e1e]';
+                    const activeIcon = isActive ? '<span class="text-green-500">⭐ Ativa</span>' : `<button onclick="activateLetter('${letter.id}')" class="text-gray-500 hover:text-white">☆ Ativar</button>`;
+                    
+                    list.innerHTML += `
+                        <div class="${activeClass} p-3 rounded border border-gray-800 mb-2 flex flex-col">
+                            <div class="flex justify-between items-start mb-2">
+                                <div>
+                                    <h4 class="font-bold text-white text-sm">${letter.title}</h4>
+                                    <p class="text-[10px] text-gray-400">${new Date(letter.createdAt).toLocaleDateString()}</p>
+                                </div>
+                                <div class="text-xs">${activeIcon}</div>
+                            </div>
+                            <p class="text-xs text-gray-300 line-clamp-2 mb-2 italic">"${letter.content}"</p>
+                            <div class="flex justify-end space-x-2 border-t border-gray-700 pt-2">
+                                <button onclick="openEditLetter('${letter.id}')" class="text-xs text-blue-400">Editar</button>
+                                <button onclick="deleteLetter('${letter.id}')" class="text-xs text-red-400">Excluir</button>
+                            </div>
+                        </div>`;
+                });
+            }
+
+            function createAdminItem(id, title, subtitle, img, type, index, total, collectionName, extraBtn = '') {
+                return `
+                    <div class="flex justify-between items-center bg-[#1e1e1e] p-3 rounded border border-gray-800 mb-2">
+                        <div class="flex items-center space-x-3 overflow-hidden flex-grow">
+                            <div class="flex flex-col space-y-1 mr-2 flex-shrink-0">
+                                ${index > 0 ? `<button onclick="moveItem('${collectionName}', '${id}', -1)" class="text-gray-400 hover:text-white text-xs">⬆️</button>` : '<span class="w-4 h-4"></span>'}
+                                ${index < total - 1 ? `<button onclick="moveItem('${collectionName}', '${id}', 1)" class="text-gray-400 hover:text-white text-xs">⬇️</button>` : '<span class="w-4 h-4"></span>'}
+                            </div>
+                            <img src="${img || '#'}" class="w-10 h-10 rounded object-cover bg-gray-700 flex-shrink-0" onerror="handleImageError(this)">
+                            <div class="truncate">
+                                <p class="text-white text-sm font-bold truncate">${title}</p>
+                                <p class="text-gray-400 text-xs truncate">${subtitle || ''}</p>
+                            </div>
+                        </div>
+                        <div class="flex items-center space-x-2 flex-shrink-0 ml-2">
+                            ${extraBtn}
+                            <button class="text-blue-400 p-1 hover:bg-gray-700 rounded" onclick="openEdit${type}('${id}')"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg></button>
+                            <button class="text-red-400 p-1 hover:bg-gray-700 rounded" onclick="delete${type}('${id}')"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg></button>
+                        </div>
+                    </div>`;
+            }
+
+            // Global Actions
+            window.moveItem = async (collectionName, id, direction) => {
+                let list;
+                if (collectionName === 'songs') list = musicPlaylist;
+                else if (collectionName === 'stories') list = storiesData;
+                else if (collectionName === 'events') list = eventsList;
+
+                const index = list.findIndex(i => i.id === id);
+                if (index === -1) return;
+                const targetIndex = index + direction;
+                if (targetIndex < 0 || targetIndex >= list.length) return; 
+
+                const currentItem = list[index];
+                const swapItem = list[targetIndex];
+                let order1 = currentItem.order ?? currentItem.createdAt ?? 0;
+                let order2 = swapItem.order ?? swapItem.createdAt ?? 0;
+                if (order1 === order2) { order1 = Date.now(); order2 = order1 + 1; }
+
+                await updateDoc(doc(db, collectionName, currentItem.id), { order: order2 });
+                await updateDoc(doc(db, collectionName, swapItem.id), { order: order1 });
+            };
+
+            window.moveStoryImage = async (storyId, imgIndex, direction) => {
+                const story = storiesData.find(s => s.id === storyId);
+                if (!story || !story.images) return;
+                const targetIndex = imgIndex + direction;
+                if (targetIndex < 0 || targetIndex >= story.images.length) return;
+                const newImages = [...story.images];
+                [newImages[imgIndex], newImages[targetIndex]] = [newImages[targetIndex], newImages[imgIndex]];
+                await updateDoc(doc(db, 'stories', storyId), { images: newImages });
+            };
+
+            // --- LÓGICA DE CONFIRMAÇÃO ---
+            const confirmationModal = document.getElementById('confirmation-modal');
+            const confirmationMsg = document.getElementById('confirmation-msg');
+            const confirmOkBtn = document.getElementById('confirm-ok-btn');
+            const confirmCancelBtn = document.getElementById('confirm-cancel-btn');
+            let onConfirmAction = null;
+
+            function showConfirmation(message, action, confirmText = "Confirmar") {
+                confirmationMsg.textContent = message;
+                confirmOkBtn.textContent = confirmText;
+                onConfirmAction = action;
+                confirmationModal.classList.remove('hidden');
+                confirmationModal.classList.add('flex');
+            }
+
+            function hideConfirmation() {
+                confirmationModal.classList.add('hidden');
+                confirmationModal.classList.remove('flex');
+                onConfirmAction = null;
+            }
+
+            confirmOkBtn.addEventListener('click', () => { if (onConfirmAction) onConfirmAction(); hideConfirmation(); });
+            confirmCancelBtn.addEventListener('click', hideConfirmation);
+
+            // DELETE ACTIONS
+            window.deleteMusic = (id) => showConfirmation('Excluir música?', () => deleteDoc(doc(db, 'songs', id)), 'Excluir');
+            window.deleteAlbum = (id) => showConfirmation('Excluir álbum?', () => deleteDoc(doc(db, 'stories', id)), 'Excluir');
+            window.deleteEvent = (id) => showConfirmation('Excluir evento?', () => deleteDoc(doc(db, 'events', id)), 'Excluir');
+            window.deleteLetter = (id) => showConfirmation('Excluir carta?', () => deleteDoc(doc(db, 'letters', id)), 'Excluir');
+            window.deleteImageFromAlbum = (albumId, imageIndex) => {
+                showConfirmation('Remover foto?', () => {
+                    const album = storiesData.find(s => s.id === albumId);
+                    if (!album) return;
+                    const newImages = [...album.images];
+                    newImages.splice(imageIndex, 1);
+                    updateDoc(doc(db, 'stories', albumId), { images: newImages });
+                }, 'Remover');
+            };
+
+            // LETTERS ACTIONS
+            window.activateLetter = (id) => {
+                // Batch update to set all to false, then this one to true
+                const batch = writeBatch(db);
+                lettersList.forEach(l => {
+                    const ref = doc(db, 'letters', l.id);
+                    batch.update(ref, { isActive: l.id === id });
+                });
+                batch.commit();
+            };
+
+            window.openEditLetter = (id) => {
+                const item = lettersList.find(i => i.id === id);
+                openModal('Editar Carta', [
+                    { id: 'title', label: 'Título (Para identificar)', value: item.title },
+                    { id: 'content', label: 'Conteúdo da Carta', value: item.content, type: 'textarea' }
+                ], (data) => updateDoc(doc(db, 'letters', id), data).then(() => closeModal()));
+            };
+
+            document.getElementById('btn-add-letter').addEventListener('click', () => {
+                openModal('Nova Carta', [
+                    { id: 'title', label: 'Título', value: '' },
+                    { id: 'content', label: 'Conteúdo', value: '', type: 'textarea' }
+                ], (data) => addDoc(collection(db, 'letters'), { ...data, createdAt: Date.now(), isActive: false }).then(() => closeModal()));
+            });
+
+            // EVENT COMPLETION ACTION
+            window.toggleEventCompletion = (id, newStatus) => {
+                const actionText = newStatus ? "Marcar como CONCLUÍDO?" : "Reabrir evento?";
+                const btnText = newStatus ? "Concluir!" : "Reabrir";
+                showConfirmation(actionText, () => {
+                    updateDoc(doc(db, 'events', id), { completed: newStatus });
+                }, btnText);
+            };
+
+            // EDIT ACTIONS
+            window.openEditMusic = (id) => {
+                const item = musicPlaylist.find(i => i.id === id);
+                openModal('Editar Música', [
+                    { id: 'title', label: 'Título', value: item.title },
+                    { id: 'artist', label: 'Artista', value: item.artist },
+                    { id: 'url', label: 'Arquivo MP3', value: '', type: 'file' },
+                    { id: 'coverUrl', label: 'Capa', value: '', type: 'file' },
+                    { id: 'lyrics', label: 'Letra', value: item.lyrics || '', type: 'textarea' }
+                ], (data) => {
+                    if(!data.url) data.url = item.url; // Keep old URL if no new file
+                    if(!data.coverUrl) data.coverUrl = item.coverUrl;
+                    updateDoc(doc(db, 'songs', id), data).then(() => closeModal());
+                });
+            };
+
+            window.openEditEvent = (id) => {
+                const item = eventsList.find(i => i.id === id);
+                openModal('Editar Evento', [
+                    { id: 'title', label: 'Título', value: item.title },
+                    { id: 'dateType', label: 'Tipo', value: item.dateType, type: 'select', options: [
+                        {val: 'random_date', txt: 'Aleatória'}, {val: 'fixed_date', txt: 'Fixa'}, {val: 'infinite', txt: 'Infinito'}
+                    ]},
+                    { id: 'dateValue', label: 'Data (Se fixa)', value: item.dateValue || '', type: 'date' },
+                    { id: 'mainText', label: 'Texto Princ.', value: item.mainText },
+                    { id: 'subText', label: 'Subtexto', value: item.subText },
+                    { id: 'imageUrl', label: 'Foto', value: '', type: 'file' }
+                ], (data) => {
+                    if(!data.imageUrl) data.imageUrl = item.imageUrl;
+                    updateDoc(doc(db, 'events', id), data).then(() => closeModal());
+                });
+            };
+
+            window.addImageToAlbum = (id) => {
+                openModal('Adicionar Foto', [{ id: 'url', label: 'Foto', value: '', type: 'file' }, { id: 'caption', label: 'Legenda', value: '' }], (data) => {
+                    if(!data.url) return alert("Falta foto");
+                    const album = storiesData.find(s => s.id === id);
+                    const newImages = [...(album.images || []), { url: data.url, caption: data.caption }];
+                    updateDoc(doc(db, 'stories', id), { images: newImages }).then(() => closeModal());
+                });
+            };
+
+            window.editImageCaption = (albumId, imageIndex) => {
+                const album = storiesData.find(s => s.id === albumId);
+                if (!album || !album.images[imageIndex]) return;
+                const img = album.images[imageIndex];
+                openModal('Editar Foto', [{ id: 'url', label: 'Trocar Foto', value: '', type: 'file' }, { id: 'caption', label: 'Legenda', value: img.caption || '' }], (data) => {
+                    const newImages = [...album.images];
+                    const finalUrl = data.url || img.url; 
+                    newImages[imageIndex] = { url: finalUrl, caption: data.caption };
+                    updateDoc(doc(db, 'stories', albumId), { images: newImages }).then(() => closeModal());
+                });
+            };
+
+            // ADD BUTTONS
+            document.getElementById('btn-add-music').addEventListener('click', () => {
+                openModal('Nova Música', [
+                    { id: 'title', label: 'Título', value: '' }, { id: 'artist', label: 'Artista', value: '' },
+                    { id: 'url', label: 'Arquivo MP3', value: '', type: 'file' }, { id: 'coverUrl', label: 'Capa', value: '', type: 'file' },
+                    { id: 'lyrics', label: 'Letra', value: '', type: 'textarea' }
+                ], (data) => {
+                    if(!data.url) return alert("É necessário enviar um arquivo de música!");
+                    addDoc(collection(db, 'songs'), { ...data, createdAt: Date.now(), order: Date.now() }).then(() => closeModal());
+                });
+            });
+
+            document.getElementById('btn-add-album').addEventListener('click', () => {
+                openModal('Novo Álbum', [{ id: 'title', label: 'Nome', value: '' }], (data) => addDoc(collection(db, 'stories'), { title: data.title, images: [], createdAt: Date.now(), order: Date.now() }).then(() => closeModal()));
+            });
+
+            document.getElementById('btn-add-event').addEventListener('click', () => {
+                openModal('Novo Evento', [
+                    { id: 'title', label: 'Título', value: '' },
+                    { id: 'dateType', label: 'Tipo', value: 'random_date', type: 'select', options: [{val: 'random_date', txt: 'Aleatória'}, {val: 'fixed_date', txt: 'Fixa'}, {val: 'infinite', txt: 'Infinito'}]},
+                    { id: 'dateValue', label: 'Data', value: '', type: 'date' },
+                    { id: 'mainText', label: 'Texto', value: '' }, { id: 'subText', label: 'Subtexto', value: '' },
+                    { id: 'imageUrl', label: 'Foto', value: '', type: 'file' }
+                ], (data) => addDoc(collection(db, 'events'), { ...data, createdAt: Date.now(), order: Date.now(), completed: false }).then(() => closeModal()));
+            });
+
+            // GENERIC MODAL
+            const editorModal = document.getElementById('editor-modal'), editorForm = document.getElementById('editor-form'), editorTitle = document.getElementById('editor-title'), editorSaveBtn = document.getElementById('editor-save'), uploadStatus = document.getElementById('upload-status');
+            let currentSaveCallback = null;
+
+            function openModal(title, fields, onSave) {
+                editorTitle.textContent = title; editorForm.innerHTML = ''; uploadStatus.classList.add('hidden'); editorSaveBtn.disabled = false; editorSaveBtn.textContent = 'Salvar';
+                fields.forEach(f => {
+                    const label = document.createElement('label'); label.className = 'admin-label'; label.innerText = f.label;
+                    let input;
+                    if (f.type === 'select') {
+                        input = document.createElement('select'); input.className = 'admin-select';
+                        f.options.forEach(opt => { const o = document.createElement('option'); o.value = opt.val; o.text = opt.txt; if(f.value===opt.val) o.selected=true; input.appendChild(o); });
+                    } else if (f.type === 'textarea') { input = document.createElement('textarea'); input.className = 'admin-input'; input.rows = 4; input.value = f.value; }
+                    else if (f.type === 'file') { input = document.createElement('input'); input.className = 'admin-input'; input.type = 'file'; input.accept = f.accept || '*/*'; } // Generaliza accept
+                    else { input = document.createElement('input'); input.className = 'admin-input'; input.type = f.type || 'text'; input.value = f.value; }
+                    input.id = `field-${f.id}`; editorForm.appendChild(label); editorForm.appendChild(input);
+                });
+                currentSaveCallback = onSave; editorModal.classList.remove('hidden'); editorModal.classList.add('flex');
+            }
+            function closeModal() { editorModal.classList.add('hidden'); editorModal.classList.remove('flex'); currentSaveCallback = null; }
+            document.getElementById('editor-cancel').addEventListener('click', closeModal);
+            editorSaveBtn.addEventListener('click', async (e) => {
+                e.preventDefault(); if (currentSaveCallback) {
+                    const data = {}; const inputs = editorForm.querySelectorAll('input, textarea, select');
+                    editorSaveBtn.disabled = true; editorSaveBtn.textContent = 'Processando...';
+                    for (const input of inputs) {
+                        const key = input.id.replace('field-', '');
+                        if (input.type === 'file') { if (input.files.length > 0) { uploadStatus.classList.remove('hidden'); data[key] = await uploadFile(input.files[0]); } else { data[key] = ''; } }
+                        else { data[key] = input.value; }
+                    }
+                    currentSaveCallback(data);
+                }
+            });
+
+            // PLAYER
+            const audio = document.getElementById('audio-player'), albumArtContainer = document.getElementById('album-art-container'), songTitleEl = document.getElementById('song-title'), songArtistEl = document.getElementById('song-artist'), mainPlayBtn = document.getElementById('main-play-btn'), lyricsPlayBtn = document.getElementById('lyrics-play-btn');
+            const playIconSvg = `<svg fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd"></path></svg>`;
+            const pauseIconSvg = `<svg fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8 7a1 1 0 00-1 1v4a1 1 0 102 0V8a1 1 0 00-1-1zm4 0a1 1 0 00-1 1v4a1 1 0 102 0V8a1 1 0 00-1-1z" clip-rule="evenodd"></path></svg>`;
+
+            function loadTrack(index) {
+                if (!musicPlaylist[index]) return;
+                const track = musicPlaylist[index];
+                songTitleEl.textContent = track.title; songArtistEl.textContent = track.artist; document.getElementById('lyrics-song-title').textContent = track.title;
+                albumArtContainer.innerHTML = ''; const img = document.createElement('img'); img.src = track.coverUrl || 'nossafoto1.jpg'; img.className = "absolute top-0 left-0 w-full h-full object-cover"; img.onerror = function() { handleImageError(this); }; albumArtContainer.appendChild(img);
+                if (audio.src !== track.url) { audio.src = track.url; audio.load(); }
+                const songLyricsContent = document.getElementById('song-lyrics-content'), lyricsCardPreview = document.getElementById('lyrics-card-preview');
+                const txt = track.lyrics || "Letra não disponível."; songLyricsContent.innerText = txt;
+                if (document.getElementById('main-song-lyrics-tab').classList.contains('border-white')) lyricsCardPreview.textContent = txt.length > 250 ? txt.substring(0, 250) + '...' : txt;
+            }
+
+            function playMusic() {
+                audio.play().catch(e => console.log(e));
+                mainPlayBtn.innerHTML = pauseIconSvg; mainPlayBtn.classList.remove('pulse-play'); lyricsPlayBtn.innerHTML = pauseIconSvg;
+                
+                const track = musicPlaylist[currentTrackIndex];
+                if(track) {
+                    const notif = document.getElementById('notification');
+                    const notifText = document.getElementById('notification-song-name');
+                    
+                    // Extrair Nome do Arquivo
+                    let fileName = "Música";
+                    try {
+                        const decodedUrl = decodeURIComponent(track.url);
+                        let name = decodedUrl.split('/').pop();
+                        name = name.split('?')[0];
+                        if(name.startsWith('uploads/')) name = name.replace('uploads/', '');
+                        const parts = name.split('_');
+                        if(parts.length > 1 && !isNaN(parts[0])) {
+                            parts.shift(); 
+                            name = parts.join('_');
+                        }
+                        fileName = name;
+                    } catch (e) {
+                        fileName = track.title; 
+                    }
+
+                    notifText.textContent = fileName;
+                    notif.classList.remove('opacity-0', '-translate-y-10');
+                    setTimeout(() => notif.classList.add('opacity-0', '-translate-y-10'), 3000);
+                }
+            }
+            function pauseMusic() { audio.pause(); mainPlayBtn.innerHTML = playIconSvg; mainPlayBtn.classList.add('pulse-play'); lyricsPlayBtn.innerHTML = playIconSvg; }
+            function togglePlay() { audio.paused ? playMusic() : pauseMusic(); }
+            function nextTrack() { if (musicPlaylist.length === 0) return; currentTrackIndex = (currentTrackIndex + 1) % musicPlaylist.length; loadTrack(currentTrackIndex); playMusic(); }
+            function prevTrack() { if (musicPlaylist.length === 0) return; currentTrackIndex = (currentTrackIndex - 1 + musicPlaylist.length) % musicPlaylist.length; loadTrack(currentTrackIndex); playMusic(); }
+
+            mainPlayBtn.addEventListener('click', togglePlay); lyricsPlayBtn.addEventListener('click', togglePlay);
+            document.getElementById('main-next-btn').addEventListener('click', nextTrack); document.getElementById('lyrics-next-btn').addEventListener('click', nextTrack);
+            document.getElementById('main-prev-btn').addEventListener('click', prevTrack); document.getElementById('lyrics-prev-btn').addEventListener('click', prevTrack);
+            
+            audio.addEventListener('timeupdate', () => { const pct = (audio.currentTime / audio.duration) * 100 || 0; document.getElementById('main-progress').style.width = `${pct}%`; document.getElementById('lyrics-progress').style.width = `${pct}%`; const fmt = (s) => { const m = Math.floor(s/60), sec = Math.floor(s%60); return `${m}:${sec<10?'0':''}${sec}`; }; const cur = fmt(audio.currentTime); document.getElementById('main-current-time').textContent = cur; document.getElementById('lyrics-current-time').textContent = cur; });
+            audio.addEventListener('loadedmetadata', () => { const fmt = (s) => { const m = Math.floor(s/60), sec = Math.floor(s%60); return `${m}:${sec<10?'0':''}${sec}`; }; const dur = fmt(audio.duration); document.getElementById('main-total-time').textContent = dur; document.getElementById('lyrics-total-time').textContent = dur; });
+            audio.addEventListener('ended', nextTrack);
+            const setProg = (e, bar) => { const w = bar.clientWidth; const x = e.offsetX; audio.currentTime = (x/w) * audio.duration; };
+            document.getElementById('main-progress-bar').addEventListener('click', function(e) { setProg(e, this) });
+            document.getElementById('lyrics-progress-bar').addEventListener('click', function(e) { setProg(e, this) });
+
+            const storiesContainer = document.getElementById('stories-container');
+            function renderStories() {
+                storiesContainer.innerHTML = '';
+                storiesData.forEach((story, index) => {
+                    const el = document.createElement('div'); el.className = 'flex flex-col items-center flex-shrink-0 w-16 cursor-pointer'; const thumb = (story.images && story.images.length > 0) ? story.images[0].url : `https://via.placeholder.com/150/000000/FFFFFF/?text=${story.title[0]}`;
+                    el.innerHTML = `<div class="w-14 h-14 rounded-full p-0.5 bg-gradient-to-tr from-yellow-400 via-red-500 to-purple-500 transform transition hover:scale-105"><img src="${thumb}" class="w-full h-full rounded-full object-cover border-2 border-black" onerror="handleImageError(this)"></div><span class="text-xs mt-1 text-center text-gray-300 truncate w-full">${story.title}</span>`;
+                    el.addEventListener('click', () => openStoryViewer(index)); storiesContainer.appendChild(el);
+                });
+            }
+            let storyViewerIndex = 0, storyImageIndex = 0, storyTimeout; const storyModal = document.getElementById('story-modal'), storyImg = document.getElementById('story-modal-image'), storyText = document.getElementById('story-modal-text'), storyAvatar = document.getElementById('story-modal-avatar'), storyTitle = document.getElementById('story-modal-title'); let isPaused = false;
+            function openStoryViewer(index) { storyViewerIndex = index; storyImageIndex = 0; if (!storiesData[index].images || storiesData[index].images.length === 0) return; storyModal.classList.remove('hidden'); storyModal.classList.add('flex'); showStoryImage(); }
+            function showStoryImage() { clearTimeout(storyTimeout); const story = storiesData[storyViewerIndex]; const imgData = story.images[storyImageIndex]; storyTitle.innerText = story.title; storyAvatar.src = story.images[0].url; storyImg.classList.add('opacity-0'); const i = new Image(); i.src = imgData.url; i.onload = () => { storyImg.src = imgData.url; storyImg.classList.remove('opacity-0'); storyText.innerText = imgData.caption || ''; if(!isPaused) storyTimeout = setTimeout(nextStoryImage, 4000); }; }
+            function nextStoryImage() { const story = storiesData[storyViewerIndex]; if (storyImageIndex < story.images.length - 1) { storyImageIndex++; showStoryImage(); } else { closeStoryViewer(); } }
+            function prevStoryImage() { if (storyImageIndex > 0) { storyImageIndex--; showStoryImage(); } }
+            function closeStoryViewer() { clearTimeout(storyTimeout); storyModal.classList.add('hidden'); storyModal.classList.remove('flex'); }
+            document.getElementById('close-story-btn').addEventListener('click', closeStoryViewer); document.getElementById('story-next-zone').addEventListener('click', nextStoryImage); document.getElementById('story-prev-zone').addEventListener('click', prevStoryImage); document.getElementById('story-pause-zone').addEventListener('click', () => { isPaused = !isPaused; document.getElementById('story-pause-btn').innerHTML = isPaused ? `<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-6 h-6"><path stroke-linecap="round" stroke-linejoin="round" d="M5.25 5.653c0-.856.917-1.398 1.667-.986l11.54 6.347a1.125 1.125 0 0 1 0 1.972l-11.54 6.347a1.125 1.125 0 0 1-1.667-.986V5.653Z" /></svg>` : ``; if(!isPaused) nextStoryImage(); });
+
+            const menuBtn = document.getElementById('menu-btn'); menuBtn.addEventListener('click', (e) => { e.stopPropagation(); headerMenu.classList.toggle('hidden'); }); document.addEventListener('click', (e) => { if (!headerMenu.classList.contains('hidden') && !headerMenu.contains(e.target) && !menuBtn.contains(e.target)) { headerMenu.classList.add('hidden'); } });
+            const lyricsCard = document.getElementById('lyrics-card'), lyricsPage = document.getElementById('lyrics-page'), ourLyricsTab = document.getElementById('main-our-lyrics-tab'), songLyricsTab = document.getElementById('main-song-lyrics-tab');
+            lyricsCard.addEventListener('click', () => { lyricsPage.classList.remove('hidden'); if (songLyricsTab.classList.contains('border-white')) { document.getElementById('song-lyrics-content').classList.remove('hidden'); document.getElementById('our-lyrics-content').classList.add('hidden'); } else { document.getElementById('our-lyrics-content').classList.remove('hidden'); document.getElementById('song-lyrics-content').classList.add('hidden'); } });
+            document.getElementById('back-to-main-btn').addEventListener('click', () => lyricsPage.classList.add('hidden'));
+            ourLyricsTab.addEventListener('click', () => { ourLyricsTab.classList.add('border-white', 'text-white'); ourLyricsTab.classList.remove('border-transparent', 'text-white/70'); songLyricsTab.classList.remove('border-white', 'text-white'); songLyricsTab.classList.add('border-transparent', 'text-white/70'); document.getElementById('lyrics-card-title').textContent = "Nossa Letra"; updateActiveLetterUI(); });
+            songLyricsTab.addEventListener('click', () => { songLyricsTab.classList.add('border-white', 'text-white'); songLyricsTab.classList.remove('border-transparent', 'text-white/70'); ourLyricsTab.classList.remove('border-white', 'text-white'); ourLyricsTab.classList.add('border-transparent', 'text-white/70'); const track = musicPlaylist[currentTrackIndex]; const txt = track ? (track.lyrics || "Letra indisponível") : "..."; document.getElementById('lyrics-card-title').textContent = "Letra da Música"; document.getElementById('lyrics-card-preview').textContent = txt.substring(0, 250) + '...'; });
+        });
+    </script>
+</body>
+</html>
