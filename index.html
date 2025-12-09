@@ -11,8 +11,8 @@
     <meta name="apple-mobile-web-app-title" content="Nossa Música">
     <link rel="apple-touch-icon" href="icons/icon-192x192.png">
     <meta name="theme-color" content="#1DB954">
-    <!-- Favicon -->
-    <link id="favicon" rel="icon" href="#">
+    <!-- Favicon (Corrigido para apontar para a pasta icons) -->
+    <link id="favicon" rel="icon" href="icons/icon-192x192.png">
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <style>
@@ -123,7 +123,6 @@
             Tocando: <span id="notification-song-name"></span>
         </div>
 
-        <!-- CORREÇÃO: Removido crossorigin para evitar bloqueio CORS do Firebase -->
         <audio id="audio-player"></audio>
 
         <!-- PÁGINA PRINCIPAL -->
@@ -284,7 +283,7 @@
                 <!-- Conteúdo Stories -->
                 <div id="admin-content-stories" class="hidden">
                     <div class="bg-[#1e1e1e] p-4 rounded-lg mb-6 border border-gray-700">
-                        <h3 class="text-sm font-bold text-gray-300 mb-2 uppercase">Dica para voce gatinha</h3>
+                        <h3 class="text-sm font-bold text-gray-300 mb-2 uppercase">Dicas para minha gatinha</h3>
                         <p class="text-xs text-gray-400">Crie "Álbuns" e adicione fotos clicando em "+ Foto". Clique na imagem para editar legenda ou no X para apagar.</p>
                     </div>
                     <button id="btn-add-album" class="w-full bg-[#1DB954] text-white font-bold py-3 px-4 rounded-lg mb-6 flex items-center justify-center space-x-2 hover:bg-green-600">
@@ -363,7 +362,9 @@
                 <div class="flex justify-between text-xs text-white/80"><span id="lyrics-current-time">0:00</span><span id="lyrics-total-time">0:00</span></div>
                 <div class="flex justify-center items-center space-x-8 mt-4">
                      <button id="lyrics-prev-btn"><svg class="w-8 h-8 text-white" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M8.445 14.832A1 1 0 0010 14.006V5.994a1 1 0 00-1.555-.832L2.4 9.168a1 1 0 000 1.664l6.045 4.001zM11 5h2v10h-2V5z" clip-rule="evenodd"></path></svg></button>
-                     <button id="lyrics-play-btn" class="w-12 h-12 text-white"></button>
+                     <button id="lyrics-play-btn" class="w-12 h-12 text-white rounded-full">
+                        <svg fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd"></path></svg>
+                    </button>
                      <button id="lyrics-next-btn"><svg class="w-8 h-8 text-white" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M11.555 5.168A1 1 0 0010 5.994v8.012a1 1 0 001.555.832l6.045-4.001a1 1 0 000-1.664l-6.045-4.001zM9 5H7v10h2V5z" clip-rule="evenodd"></path></svg></button>
                 </div>
             </footer>
@@ -982,7 +983,11 @@
                 const album = storiesData.find(s => s.id === albumId);
                 if (!album || !album.images[imageIndex]) return;
                 const img = album.images[imageIndex];
-                openModal('Editar Foto', [{ id: 'url', label: 'Trocar Foto', value: '', type: 'file' }, { id: 'caption', label: 'Legenda', value: img.caption || '' }], (data) => {
+                
+                openModal('Editar Foto', [
+                    { id: 'url', label: 'Trocar Foto (Deixe vazio para manter)', value: '', type: 'file' },
+                    { id: 'caption', label: 'Legenda', value: img.caption || '' }
+                ], (data) => {
                     const newImages = [...album.images];
                     const finalUrl = data.url || img.url; 
                     newImages[imageIndex] = { url: finalUrl, caption: data.caption };
@@ -1003,7 +1008,7 @@
             });
 
             document.getElementById('btn-add-album').addEventListener('click', () => {
-                openModal('Novo Álbum', [{ id: 'title', label: 'Nome', value: '' }], (data) => addDoc(collection(db, 'stories'), { title: data.title, images: [], createdAt: Date.now(), order: Date.now() }).then(() => closeModal()));
+                openModal('Novo Álbum'), [{ id: 'title', label: 'Nome', value: '' }], (data) => addDoc(collection(db, 'stories'), { title: data.title, images: [], createdAt: Date.now(), order: Date.now() }).then(() => closeModal());
             });
 
             document.getElementById('btn-add-event').addEventListener('click', () => {
