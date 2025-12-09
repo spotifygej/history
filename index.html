@@ -1008,7 +1008,7 @@
             });
 
             document.getElementById('btn-add-album').addEventListener('click', () => {
-                openModal('Novo Álbum'), [{ id: 'title', label: 'Nome', value: '' }], (data) => addDoc(collection(db, 'stories'), { title: data.title, images: [], createdAt: Date.now(), order: Date.now() }).then(() => closeModal());
+                openModal('Novo Álbum', [{ id: 'title', label: 'Nome', value: '' }], (data) => addDoc(collection(db, 'stories'), { title: data.title, images: [], createdAt: Date.now(), order: Date.now() }).then(() => closeModal()));
             });
 
             document.getElementById('btn-add-event').addEventListener('click', () => {
